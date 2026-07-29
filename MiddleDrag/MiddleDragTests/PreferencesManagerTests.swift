@@ -46,7 +46,7 @@ final class PreferencesManagerTests: XCTestCase {
 
         XCTAssertFalse(prefs.exclusionZoneEnabled)
         XCTAssertEqual(prefs.exclusionZoneSize, 0.15, accuracy: 0.001)
-        XCTAssertFalse(prefs.requireModifierKey)
+        XCTAssertTrue(prefs.requireModifierKey)
         XCTAssertEqual(prefs.modifierKeyType, .shift)
         XCTAssertFalse(prefs.contactSizeFilterEnabled)
         XCTAssertEqual(prefs.maxContactSize, 1.5, accuracy: 0.001)

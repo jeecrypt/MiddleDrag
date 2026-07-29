@@ -1,6 +1,8 @@
 import Cocoa
 import Carbon.HIToolbox
-import MiddleDragCore
+#if canImport(MiddleDragCore)
+    import MiddleDragCore
+#endif
 
 /// Main application delegate
 @MainActor
@@ -125,13 +127,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if preferences.launchAtLogin {
             LaunchAtLoginManager.shared.setLaunchAtLogin(true)
         }
-
-        // Initialize update manager (it handles its own internal deferral to avoid
-        // blocking the main thread during Sparkle's synchronous operations)
-        UpdateManager.shared.initialize()
-
-        // Check for gesture conflicts and show prompt on first launch if needed
-        checkAndPromptForGestureConfiguration()
 
         // Final cleanup of any stray windows
         closeAllWindows()

@@ -70,7 +70,7 @@ public final class PreferencesManager: @unchecked Sendable {
             // Palm rejection defaults
             Keys.exclusionZoneEnabled: false,
             Keys.exclusionZoneSize: 0.15,
-            Keys.requireModifierKey: false,
+            Keys.requireModifierKey: true,
             Keys.modifierKeyType: ModifierKeyType.shift.rawValue,
             Keys.contactSizeFilterEnabled: false,
             Keys.maxContactSize: 1.5,

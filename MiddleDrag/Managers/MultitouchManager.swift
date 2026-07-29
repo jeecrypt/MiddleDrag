@@ -34,6 +34,9 @@ public final class MultitouchManager: @unchecked Sendable {
     /// can manually re-enable via the menu bar.
     static let maxPollingDuration: TimeInterval = 300.0
 
+    /// Bundle identifier used by the installed Autodesk Fusion application.
+    static let fusionBundleIdentifier = "com.autodesk.fusion360"
+
     // MARK: - Properties
 
     /// Current gesture configuration
@@ -79,8 +82,20 @@ public final class MultitouchManager: @unchecked Sendable {
 
     // Core components
     private let gestureRecognizer = GestureRecognizer()
+    private let fusionNavigationRecognizer = FusionNavigationRecognizer()
     private let mouseGenerator = MouseEventGenerator()
     private var deviceMonitor: TouchDeviceProviding?
+
+    // Fusion-specific two-finger navigation is scoped to the Fusion window
+    // under the pointer. Unlike a frontmost-application check, this matches the
+    // Shift + middle-drag path and can activate an unfocused Fusion window.
+    private let fusionStateLock = NSLock()
+    private var _isFusionNavigationTracking = false
+
+    private var isFusionNavigationTracking: Bool {
+        get { fusionStateLock.withLock { _isFusionNavigationTracking } }
+        set { fusionStateLock.withLock { _isFusionNavigationTracking = newValue } }
+    }
 
     // Factory for creating device monitors (injectable for testing)
     private let deviceProviderFactory: () -> TouchDeviceProviding
@@ -155,6 +170,7 @@ public final class MultitouchManager: @unchecked Sendable {
     ) {
         self.deviceProviderFactory = deviceProviderFactory ?? { unsafe DeviceMonitor() }
         gestureRecognizer.delegate = self
+        fusionNavigationRecognizer.delegate = self
 
         // Set up event tap factory after self is available
         if let customSetup = eventTapSetup {
@@ -515,6 +531,9 @@ public final class MultitouchManager: @unchecked Sendable {
 
     /// Internal stop without removing sleep/wake observers
     private func internalStop() {
+        fusionNavigationRecognizer.cancel()
+        isFusionNavigationTracking = false
+        mouseGenerator.endSmoothScroll()
         mouseGenerator.cancelDrag()
         gestureRecognizer.reset()
 
@@ -589,6 +608,9 @@ public final class MultitouchManager: @unchecked Sendable {
         isEnabled.toggle()
 
         if !isEnabled {
+            fusionNavigationRecognizer.cancel()
+            isFusionNavigationTracking = false
+            mouseGenerator.endSmoothScroll()
             mouseGenerator.cancelDrag()
             gestureRecognizer.reset()
             currentFingerCount = 0  // Reset finger count when disabled
@@ -634,10 +656,12 @@ public final class MultitouchManager: @unchecked Sendable {
 
     @discardableResult
     private func setupEventTap() -> Bool {
-        // Build event mask for mouse events to intercept
-        // We ONLY intercept mouse events - NOT gesture events
-        // Intercepting gesture events (even just registering for them) causes
-        // macOS to freeze when doing 4-finger Mission Control swipes
+        // Build an event mask for mouse, scroll, and the two gesture envelopes
+        // used by a focused Fusion window. Merely observing generic gesture
+        // type 29 does not consume it: processEvent passes it through unless
+        // our Fusion-specific two-finger recognizer is already tracking.
+        // Swipe type 31 is deliberately not included, so Spaces and Mission
+        // Control remain on the untouched system path.
         var eventMask: CGEventMask = 0
         eventMask |= (1 << CGEventType.leftMouseDown.rawValue)
         eventMask |= (1 << CGEventType.leftMouseUp.rawValue)
@@ -648,9 +672,9 @@ public final class MultitouchManager: @unchecked Sendable {
         eventMask |= (1 << CGEventType.otherMouseDown.rawValue)
         eventMask |= (1 << CGEventType.otherMouseUp.rawValue)
         eventMask |= (1 << CGEventType.otherMouseDragged.rawValue)
-
-        // NOTE: We intentionally do NOT intercept gesture events (29-32)
-        // Doing so causes Mission Control and other system gestures to freeze
+        eventMask |= (1 << CGEventType.scrollWheel.rawValue)
+        eventMask |= (1 << FusionNativeEventFilter.gestureEventTypeRawValue)
+        eventMask |= (1 << FusionNativeEventFilter.magnifyEventTypeRawValue)
 
         let refcon = unsafe Unmanaged.passUnretained(self).toOpaque()
 
@@ -734,9 +758,15 @@ public final class MultitouchManager: @unchecked Sendable {
         let isLeftButton = buttonNumber == 0
 
         // Identification of our own events using Magic Number (0x4D44 = 'MD')
-        // We tagging events in MouseEventGenerator with this value
+        // MouseEventGenerator tags synthetic events with this value.
         let userData = event.getIntegerValueField(.eventSourceUserData)
         let isOurEvent = userData == 0x4D44
+
+        // Synthetic middle-drag and scroll events must never be filtered by our
+        // own event tap.
+        if isOurEvent {
+            return unsafe Unmanaged.passUnretained(event)
+        }
 
         // Check if modifier key is required and currently held
         // This ensures we only suppress events when a valid gesture is actually active
@@ -765,17 +795,29 @@ public final class MultitouchManager: @unchecked Sendable {
         // are only set when a valid gesture actually starts (respecting modifier keys)
         let gestureActive = modifierKeyHeld && (isInThreeFingerGesture || isActivelyDragging)
 
-        if isMiddleButton && isOurEvent {
-            return unsafe Unmanaged.passUnretained(event)
+        // Replace both native Fusion input paths for the lifetime of a
+        // recognized two-finger gesture. Background windows produce the scroll
+        // path; focused windows additionally receive the Quartz gesture
+        // envelope that AppKit translates into magnify events.
+        if FusionNativeEventFilter.shouldSuppress(
+            type,
+            whileNavigationTracking: isFusionNavigationTracking
+        ) {
+            return nil
         }
 
-        // Force click support: convert left clicks to middle clicks when 3+ fingers are on trackpad
+        // Force click support: use the same finger count as the active gesture mode.
+        // In modifier mode this means exactly two fingers plus the configured modifier,
+        // leaving three-finger system gestures untouched.
         // This works based on raw finger count, not gesture activation state, so force clicks
         // work even when gestures are cancelled (e.g., modifier key not held)
         // However, don't perform force clicks during an active drag to avoid interference
         // Also skip if we're passing through to system (e.g., title bar drag)
-        let hasThreeOrMoreFingers = currentFingerCount >= 3
-        if hasThreeOrMoreFingers && isLeftButton && !isOurEvent && !isActivelyDragging && !shouldPassThroughCurrentGesture {
+        let requiredFingerCount = configuration.requireModifierKey ? 2 : 3
+        let hasRequiredFingers = currentFingerCount == requiredFingerCount
+        if hasRequiredFingers && modifierKeyHeld && isLeftButton && !isOurEvent
+            && !isActivelyDragging && !shouldPassThroughCurrentGesture
+        {
             // Check event type - we want to handle both down and up
             if type == .leftMouseDown || type == .leftMouseUp {
                 // Perform middle click instead
@@ -805,6 +847,50 @@ public final class MultitouchManager: @unchecked Sendable {
         gestureRecognizer.configuration = configuration
         mouseGenerator.smoothingFactor = configuration.smoothingFactor
         mouseGenerator.minimumMovementThreshold = CGFloat(configuration.minimumMovementThreshold)
+    }
+
+    /// Return true when the topmost normal window under the pointer belongs to
+    /// Autodesk Fusion. This mirrors mouse event targeting, so navigation can
+    /// begin over an inactive Fusion window without globally taking over
+    /// two-finger scrolling in other applications.
+    private func isFusionWindowUnderCursor() -> Bool {
+        guard let pointerEvent = CGEvent(source: nil) else { return false }
+        let pointerLocation = pointerEvent.location
+
+        let options: CGWindowListOption = [
+            .optionOnScreenOnly,
+            .excludeDesktopElements,
+        ]
+        guard
+            let windowList = CGWindowListCopyWindowInfo(options, kCGNullWindowID)
+                as? [[CFString: Any]]
+        else { return false }
+
+        for window in windowList {
+            let layer = (window[kCGWindowLayer] as? NSNumber)?.intValue ?? -1
+            guard layer == 0 else { continue }
+
+            let alpha = (window[kCGWindowAlpha] as? NSNumber)?.doubleValue ?? 1
+            guard alpha > 0 else { continue }
+
+            guard
+                let boundsDictionary = window[kCGWindowBounds] as? NSDictionary,
+                let bounds = CGRect(
+                    dictionaryRepresentation: boundsDictionary as CFDictionary
+                ),
+                bounds.contains(pointerLocation)
+            else { continue }
+
+            guard let processNumber = window[kCGWindowOwnerPID] as? NSNumber else {
+                return false
+            }
+            let application = NSRunningApplication(
+                processIdentifier: pid_t(processNumber.int32Value)
+            )
+            return application?.bundleIdentifier == Self.fusionBundleIdentifier
+        }
+
+        return false
     }
 
     /// Thread-safe check if cursor is over desktop (no window underneath)
@@ -853,6 +939,7 @@ extension MultitouchManager: DeviceMonitorDelegate {
         // Note: This callback runs on a framework-managed background thread, not main thread
         // CGEventSource.flagsState is thread-safe and can be called from any thread
         let modifierFlags = CGEventSource.flagsState(.hidSystemState)
+        let blockedModifierIsHeld = configuredNavigationModifierIsHeld(in: modifierFlags)
 
         // The touches pointer is only valid for the duration of this callback.
         // Copy touch data into a Data value — Swift manages its lifetime automatically,
@@ -869,22 +956,126 @@ extension MultitouchManager: DeviceMonitorDelegate {
         }
 
         gestureQueue.async { [weak self] in
+            guard let self else { return }
             if let data = touchData {
                 unsafe data.withUnsafeBytes { rawBuffer in
                     guard let baseAddress = rawBuffer.baseAddress else { return }
                     let buffer = unsafe UnsafeMutableRawPointer(mutating: baseAddress)
-                    unsafe self?.gestureRecognizer.processTouches(
+                    let targetWindowIsEligible =
+                        !blockedModifierIsHeld
+                        && (self.fusionNavigationRecognizer.isTracking
+                            || self.isFusionWindowUnderCursor())
+                    unsafe self.fusionNavigationRecognizer.processTouches(
+                        buffer,
+                        count: touchCount,
+                        targetWindowIsEligible: targetWindowIsEligible,
+                        blockedModifierIsHeld: blockedModifierIsHeld
+                    )
+                    unsafe self.gestureRecognizer.processTouches(
                         buffer, count: touchCount, timestamp: timestamp, modifierFlags: modifierFlags)
                 }
             } else {
                 // Zero touches — still notify so gesture recognizer can end via stableFrameCount
-                unsafe self?.gestureRecognizer.processTouches(
+                unsafe self.fusionNavigationRecognizer.processTouches(
+                    UnsafeMutableRawPointer(bitPattern: 1)!,
+                    count: 0,
+                    targetWindowIsEligible: self.fusionNavigationRecognizer.isTracking,
+                    blockedModifierIsHeld: blockedModifierIsHeld
+                )
+                unsafe self.gestureRecognizer.processTouches(
                     UnsafeMutableRawPointer(bitPattern: 1)!,
                     count: 0,
                     timestamp: timestamp,
                     modifierFlags: modifierFlags)
             }
         }
+    }
+
+    private func configuredNavigationModifierIsHeld(in flags: CGEventFlags) -> Bool {
+        let modifier: CGEventFlags
+        if configuration.requireModifierKey {
+            switch configuration.modifierKeyType {
+            case .shift:
+                modifier = .maskShift
+            case .control:
+                modifier = .maskControl
+            case .option:
+                modifier = .maskAlternate
+            case .command:
+                modifier = .maskCommand
+            }
+        } else {
+            // Shift remains reserved for Fusion orbit even if the legacy
+            // three-finger mode is selected in preferences.
+            modifier = .maskShift
+        }
+        return flags.contains(modifier)
+    }
+}
+
+// MARK: - FusionNavigationRecognizerDelegate
+
+extension MultitouchManager: FusionNavigationRecognizerDelegate {
+    func fusionNavigationRecognizerDidStartTracking(
+        _ recognizer: FusionNavigationRecognizer
+    ) {
+        isFusionNavigationTracking = true
+    }
+
+    func fusionNavigationRecognizerDidBeginPanning(
+        _ recognizer: FusionNavigationRecognizer
+    ) {
+        mouseGenerator.endSmoothScroll()
+        mouseGenerator.startDrag(at: MouseEventGenerator.currentMouseLocation)
+    }
+
+    func fusionNavigationRecognizer(
+        _ recognizer: FusionNavigationRecognizer,
+        didUpdatePanByX deltaX: Float,
+        y deltaY: Float
+    ) {
+        let scale = 1600.0 * CGFloat(configuration.sensitivity)
+        mouseGenerator.updateDrag(
+            deltaX: CGFloat(deltaX) * scale,
+            deltaY: -CGFloat(deltaY) * scale
+        )
+    }
+
+    func fusionNavigationRecognizerDidBeginZooming(
+        _ recognizer: FusionNavigationRecognizer
+    ) {
+        mouseGenerator.cancelDrag()
+        mouseGenerator.beginSmoothScroll()
+    }
+
+    func fusionNavigationRecognizer(
+        _ recognizer: FusionNavigationRecognizer,
+        didUpdateZoomBy delta: Float
+    ) {
+        // A logarithmic span delta maps naturally to a wheel distance: the
+        // same finger ratio produces the same zoom response regardless of the
+        // starting span. The scale keeps individual events small and dense.
+        // Quartz's positive wheel direction is opposite to Fusion's native
+        // pinch-open direction, so invert it here.
+        let zoomPixelScale: CGFloat = -300
+        mouseGenerator.updateSmoothScroll(
+            pixelDelta: CGFloat(delta) * zoomPixelScale
+        )
+    }
+
+    func fusionNavigationRecognizer(
+        _ recognizer: FusionNavigationRecognizer,
+        didFinish mode: FusionNavigationRecognizer.Mode?
+    ) {
+        switch mode {
+        case .pan:
+            mouseGenerator.endDrag()
+        case .zoom:
+            mouseGenerator.endSmoothScroll()
+        case nil:
+            break
+        }
+        isFusionNavigationTracking = false
     }
 }
 

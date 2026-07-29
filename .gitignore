@@ -2,6 +2,7 @@
 *.swp
 .build/
 build/
+dist/
 DerivedData/
 *.xcuserdata/
 xcuserdata/

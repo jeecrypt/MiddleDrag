@@ -54,6 +54,17 @@ final class MouseEventGenerator: @unchecked Sendable {
     // Smoothing state for EMA (exponential moving average)
     private var previousDeltaX: CGFloat = 0
     private var previousDeltaY: CGFloat = 0
+
+    // Fractional pixel scrolling state for high-rate pinch frames. Quartz's
+    // scroll-wheel constructor stores an integral primary delta, so sub-pixel
+    // movement is accumulated instead of being truncated on every frame.
+    private let scrollLock = NSLock()
+    private var scrollPixelRemainder: CGFloat = 0
+    private var _scrollEventCount: Int = 0
+
+    internal var scrollEventCount: Int {
+        scrollLock.withLock { _scrollEventCount }
+    }
     
     // Accumulated drag position: seeded at startDrag from the real cursor,
     // then advanced purely by adding deltas. Used as the event position field
@@ -183,6 +194,66 @@ final class MouseEventGenerator: @unchecked Sendable {
     /// Magic number to identify our own events (0x4D44 = 'MD')
     private let magicUserData: Int64 = 0x4D44
 
+    /// Start a high-frequency synthetic wheel gesture.
+    func beginSmoothScroll() {
+        scrollLock.withLock {
+            scrollPixelRemainder = 0
+        }
+    }
+
+    /// Convert a fractional pixel delta into a synthetic continuous wheel event.
+    /// Small values are retained until they add up to a whole Quartz pixel.
+    func updateSmoothScroll(pixelDelta: CGFloat) {
+        guard pixelDelta.isFinite, pixelDelta != 0 else { return }
+
+        let wholePixels: Int32 = scrollLock.withLock {
+            scrollPixelRemainder += pixelDelta
+
+            let integral = scrollPixelRemainder.rounded(.towardZero)
+            guard integral != 0 else { return 0 }
+
+            // Keep individual wheel events small. Large values are interpreted
+            // inconsistently by applications, while Fusion responds smoothly to
+            // a dense stream of small pixel events.
+            let clamped = max(-24, min(24, integral))
+            scrollPixelRemainder -= clamped
+            _scrollEventCount += 1
+            return Int32(clamped)
+        }
+
+        guard wholePixels != 0, shouldPostEvents else { return }
+        guard
+            let event = CGEvent(
+                scrollWheelEvent2Source: eventSource,
+                units: .pixel,
+                wheelCount: 1,
+                wheel1: wholePixels,
+                wheel2: 0,
+                wheel3: 0
+            )
+        else { return }
+
+        event.setIntegerValueField(.eventSourceUserData, value: magicUserData)
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        event.setIntegerValueField(
+            .scrollWheelEventPointDeltaAxis1,
+            value: Int64(wholePixels)
+        )
+        event.setDoubleValueField(
+            .scrollWheelEventFixedPtDeltaAxis1,
+            value: Double(wholePixels)
+        )
+        event.flags = []
+        event.post(tap: .cghidEventTap)
+    }
+
+    /// Finish a high-frequency synthetic wheel gesture.
+    func endSmoothScroll() {
+        scrollLock.withLock {
+            scrollPixelRemainder = 0
+        }
+    }
+
     /// Update drag position with delta movement
     /// - Parameters:
     ///   - deltaX: Horizontal movement delta (in pixels)
@@ -246,7 +317,9 @@ final class MouseEventGenerator: @unchecked Sendable {
         
         event.setIntegerValueField(.mouseEventButtonNumber, value: 2)
         event.setIntegerValueField(.eventSourceUserData, value: magicUserData)
-        event.flags = []
+        // Preserve held modifiers so CAD applications receive Shift + middle-drag,
+        // Control + middle-drag, etc. together with the synthetic mouse event.
+        event.flags = CGEventSource.flagsState(.hidSystemState)
         event.post(tap: .cghidEventTap)
         
         // Warp the visible cursor to match the accumulated position.
@@ -325,7 +398,7 @@ final class MouseEventGenerator: @unchecked Sendable {
             downEvent.setIntegerValueField(.mouseEventClickState, value: 1)
             downEvent.setIntegerValueField(.mouseEventButtonNumber, value: 2)
             downEvent.setIntegerValueField(.eventSourceUserData, value: self.magicUserData)
-            downEvent.flags = []
+            downEvent.flags = CGEventSource.flagsState(.hidSystemState)
 
             // Create mouse up event
             guard
@@ -340,7 +413,7 @@ final class MouseEventGenerator: @unchecked Sendable {
             upEvent.setIntegerValueField(.mouseEventClickState, value: 1)
             upEvent.setIntegerValueField(.mouseEventButtonNumber, value: 2)
             upEvent.setIntegerValueField(.eventSourceUserData, value: self.magicUserData)
-            upEvent.flags = []
+            upEvent.flags = CGEventSource.flagsState(.hidSystemState)
 
             // Post events with small delay between them
             self._clickCount += 1
@@ -532,7 +605,7 @@ final class MouseEventGenerator: @unchecked Sendable {
 
         event.setIntegerValueField(.mouseEventButtonNumber, value: 2)
         event.setIntegerValueField(.eventSourceUserData, value: magicUserData)
-        event.flags = []
+        event.flags = CGEventSource.flagsState(.hidSystemState)
         event.post(tap: .cghidEventTap)
     }
 
@@ -549,7 +622,7 @@ final class MouseEventGenerator: @unchecked Sendable {
 
         event.setIntegerValueField(.mouseEventButtonNumber, value: 2)
         event.setIntegerValueField(.eventSourceUserData, value: magicUserData)
-        event.flags = []
+        event.flags = CGEventSource.flagsState(.hidSystemState)
         event.post(tap: .cghidEventTap)
     }
     

@@ -1,3 +1,11 @@
+# MiddleDrag Shift2 for Autodesk Fusion
+
+> This fork adds smooth, Fusion-native trackpad navigation without changing
+> Fusion's default control profile: two-finger pan, pinch zoom, and
+> Shift + two-finger orbit. macOS three-finger Spaces gestures remain
+> untouched. See [README-SHIFT2.md](README-SHIFT2.md) for installation,
+> behavior, and local build instructions.
+
 # MiddleDrag
 
 **Three-finger trackpad gestures for middle-click and middle-drag on macOS.**

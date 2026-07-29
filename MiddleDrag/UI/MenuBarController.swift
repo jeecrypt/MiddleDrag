@@ -123,14 +123,11 @@ public class MenuBarController: NSObject {
         menu.addItem(NSMenuItem.separator())
 
         // App items
-        menu.addItem(createMenuItem(title: "About MiddleDrag", action: #selector(showAbout)))
+        menu.addItem(createMenuItem(title: "About MiddleDrag Shift2", action: #selector(showAbout)))
         menu.addItem(createLaunchAtLoginItem())
-        menu.addItem(createCheckForUpdatesItem())
-        menu.addItem(createAutoUpdateItem())
         menu.addItem(NSMenuItem.separator())
 
         // Actions
-        menu.addItem(createMenuItem(title: "Quick Setup", action: #selector(showQuickSetup)))
         menu.addItem(createMenuItem(title: "Hide Menu Bar Icon (⌘⇧M or Spotlight to restore)", action: #selector(hideMenuBarIcon)))
         menu.addItem(createMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
 
@@ -193,21 +190,6 @@ public class MenuBarController: NSObject {
         return item
     }
 
-    private func createCheckForUpdatesItem() -> NSMenuItem {
-        let item = NSMenuItem(
-            title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
-        item.target = self
-        return item
-    }
-
-    private func createAutoUpdateItem() -> NSMenuItem {
-        let item = NSMenuItem(
-            title: "Automatically Check for Updates", action: #selector(toggleAutoUpdate), keyEquivalent: "")
-        item.target = self
-        item.state = UpdateManager.shared.automaticallyChecksForUpdates ? .on : .off
-        return item
-    }
-
     private func createMenuItem(title: String, action: Selector, keyEquivalent: String = "")
         -> NSMenuItem
     {
@@ -246,17 +228,6 @@ public class MenuBarController: NSObject {
     private func createAdvancedMenu() -> NSMenuItem {
         let item = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
         let submenu = NSMenu()
-
-        // Add system gesture configuration option
-        let gestureItem = NSMenuItem(
-            title: "Configure System Gestures...",
-            action: #selector(configureSystemGestures),
-            keyEquivalent: ""
-        )
-        gestureItem.target = self
-        submenu.addItem(gestureItem)
-
-        submenu.addItem(NSMenuItem.separator())
 
         // Palm Rejection section
         submenu.addItem(createPalmRejectionMenu())
@@ -416,7 +387,7 @@ public class MenuBarController: NSObject {
 
         // Modifier Key section
         let modifierItem = createAdvancedMenuItem(
-            title: "Require Modifier Key",
+            title: "Two-Finger Mode (Requires Modifier)",
             isOn: preferences.requireModifierKey,
             action: #selector(toggleRequireModifierKey)
         )
@@ -804,15 +775,6 @@ public class MenuBarController: NSObject {
         NotificationCenter.default.post(name: .preferencesChanged, object: preferences)
     }
 
-    @objc func checkForUpdates() {
-        UpdateManager.shared.checkForUpdates()
-    }
-
-    @objc func toggleAutoUpdate() {
-        UpdateManager.shared.automaticallyChecksForUpdates.toggle()
-        buildMenu()  // Rebuild to update checkmark
-    }
-
     @objc func toggleCrashReporting() {
         CrashReporter.shared.isEnabled.toggle()
         buildMenu()  // Rebuild to update checkmark
@@ -882,4 +844,3 @@ extension Notification.Name {
     /// Posted when device polling times out without finding a device
     public static let middleDragPollingTimedOut = Notification.Name("MiddleDragPollingTimedOut")
 }
-

@@ -46,7 +46,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		1A0000004 /* MiddleDrag.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MiddleDrag.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A0000004 /* MiddleDrag.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MiddleDragShift2.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EC0E54082F19EEF1001AC128 /* THIRD_PARTY_LICENSES */ = {isa = PBXFileReference; lastKnownFileType = text; path = THIRD_PARTY_LICENSES; sourceTree = "<group>"; };
 		EC2E12F22F3AB9D20091578B /* MiddleDragCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = MiddleDragCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		EC2E12FC2F3AB9D20091578B /* MiddleDragCoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MiddleDragCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -59,6 +59,7 @@
 		EC2E13232F3ABB0E0091578B /* Exceptions for "MiddleDrag" folder in "MiddleDragCore" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Core/FusionNavigationRecognizer.swift,
 				Core/GestureRecognizer.swift,
 				Core/MouseEventGenerator.swift,
 				Core/MultitouchFramework.swift,
@@ -90,6 +91,7 @@
 				MiddleDragTests/AlertHelperTests.swift,
 				MiddleDragTests/AnalyticsManagerTests.swift,
 				MiddleDragTests/DeviceMonitorTests.swift,
+				MiddleDragTests/FusionNavigationRecognizerTests.swift,
 				MiddleDragTests/GestureModelsTests.swift,
 				MiddleDragTests/GestureRecognizerTests.swift,
 				MiddleDragTests/GlobalHotKeyManagerTests.swift,
@@ -119,6 +121,7 @@
 		ECABF2BD2F1D9B4300912BC9 /* Exceptions for "MiddleDrag" folder in "MiddleDrag" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Core/FusionNavigationRecognizer.swift,
 				Core/GestureRecognizer.swift,
 				Core/MouseEventGenerator.swift,
 				Core/MultitouchFramework.swift,
@@ -132,6 +135,7 @@
 				MiddleDragTests/AlertHelperTests.swift,
 				MiddleDragTests/AnalyticsManagerTests.swift,
 				MiddleDragTests/DeviceMonitorTests.swift,
+				MiddleDragTests/FusionNavigationRecognizerTests.swift,
 				MiddleDragTests/GestureModelsTests.swift,
 				MiddleDragTests/GestureRecognizerTests.swift,
 				MiddleDragTests/GlobalHotKeyManagerTests.swift,
@@ -605,7 +609,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 7;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = PA6CS4W4H9;
@@ -622,7 +626,7 @@
 				GCC_SYMBOLS_PRIVATE_EXTERN = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = MiddleDrag/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = MiddleDrag;
+				INFOPLIST_KEY_CFBundleDisplayName = "MiddleDrag Shift2";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSMainStoryboardFile = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -631,10 +635,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 11.5;
-				MARKETING_VERSION = 1.4.3;
+				MARKETING_VERSION = 1.4.9;
 				OTHER_LDFLAGS = "";
-				PRODUCT_BUNDLE_IDENTIFIER = app.middledrag.MiddleDrag;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.middledrag.MiddleDragShift2;
+				PRODUCT_NAME = MiddleDragShift2;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = MiddleDrag;
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
@@ -664,7 +668,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 7;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = PA6CS4W4H9;
@@ -681,7 +685,7 @@
 				GCC_SYMBOLS_PRIVATE_EXTERN = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = MiddleDrag/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = MiddleDrag;
+				INFOPLIST_KEY_CFBundleDisplayName = "MiddleDrag Shift2";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSMainStoryboardFile = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -690,10 +694,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 11.5;
-				MARKETING_VERSION = 1.4.3;
+				MARKETING_VERSION = 1.4.9;
 				OTHER_LDFLAGS = "";
-				PRODUCT_BUNDLE_IDENTIFIER = app.middledrag.MiddleDrag;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.middledrag.MiddleDragShift2;
+				PRODUCT_NAME = MiddleDragShift2;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = MiddleDrag;
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
@@ -839,7 +843,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MiddleDrag.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MiddleDrag";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MiddleDragShift2.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MiddleDragShift2";
 			};
 			name = Debug;
 		};
@@ -865,7 +869,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MiddleDrag.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MiddleDrag";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MiddleDragShift2.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MiddleDragShift2";
 			};
 			name = Release;
 		};

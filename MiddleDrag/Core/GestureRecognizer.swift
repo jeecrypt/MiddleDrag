@@ -111,23 +111,30 @@ class GestureRecognizer {
         }
 
         // Clear cooldown when finger count drops to 0-2,
-        // or when finger count is 3 and we're idle (so user can start a new gesture)
+        // or when finger count is 3 and we're idle (so system gestures can resume)
         if fingerCount <= 2 || (fingerCount == 3 && state == .idle) {
             isInCancellationCooldown = false
         }
 
+        // Modifier-gated gestures use two fingers. This provides a smooth mouse-drag
+        // path for Shift + two-finger CAD navigation while leaving three-finger
+        // Mission Control / Spaces gestures completely untouched.
+        let requiredFingerCount = configuration.requireModifierKey ? 2 : 3
+
         // Process gesture based on finger count
         // - 4+ fingers: cancelled above
-        // - 3 fingers: always valid for starting/continuing gesture
-        // - 2 fingers: valid for continuing drag if allowReliftDuringDrag is enabled
+        // - 2 fingers: valid when a modifier key is required and held
+        // - 3 fingers: valid in the default, non-modifier mode
+        // - 2 fingers can continue a 3-finger drag if allowReliftDuringDrag is enabled
         // - 0-1 fingers: ends the gesture
         let canReliftDuringDrag =
-            configuration.allowReliftDuringDrag
+            requiredFingerCount == 3
+            && configuration.allowReliftDuringDrag
             && state == .dragging
             && fingerCount >= 2
         let isValidGesture =
             !isInCancellationCooldown
-            && (fingerCount == 3 || canReliftDuringDrag)
+            && (fingerCount == requiredFingerCount || canReliftDuringDrag)
 
         if isValidGesture {
             handleValidGesture(fingers: validFingers, timestamp: timestamp)
@@ -303,7 +310,7 @@ struct GestureData: Sendable {
 
 /// Protocol for receiving gesture recognition events
 protocol GestureRecognizerDelegate: AnyObject {
-    /// Called when a gesture starts (3 fingers detected)
+    /// Called when a gesture starts (3 fingers normally, or 2 with a required modifier)
     func gestureRecognizerDidStart(_ recognizer: GestureRecognizer, at position: MTPoint)
 
     /// Called when a tap gesture is recognized (quick tap)

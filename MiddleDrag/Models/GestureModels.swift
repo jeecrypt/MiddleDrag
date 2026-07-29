@@ -223,7 +223,9 @@ public struct UserPreferences: Codable, Sendable {
     var exclusionZoneSize: Double = 0.15  // Bottom 15% of trackpad
 
     // Palm rejection - Modifier key
-    var requireModifierKey: Bool = false
+    // Shift2 build default: two-finger gestures are only captured while a
+    // modifier is held, leaving three-finger macOS gestures untouched.
+    var requireModifierKey: Bool = true
     var modifierKeyType: ModifierKeyType = .shift
 
     // Palm rejection - Contact size filter

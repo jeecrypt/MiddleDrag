@@ -132,7 +132,7 @@ final class GestureModelsTests: XCTestCase {
         XCTAssertEqual(prefs.exclusionZoneSize, 0.15, accuracy: 0.001)
 
         // Modifier key defaults
-        XCTAssertFalse(prefs.requireModifierKey)
+        XCTAssertTrue(prefs.requireModifierKey)
         XCTAssertEqual(prefs.modifierKeyType, .shift)
 
         // Contact size filter defaults

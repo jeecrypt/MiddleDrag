@@ -79,10 +79,9 @@ final class GestureRecognizerTests: XCTestCase {
         recognizer.configuration.requireModifierKey = true
         recognizer.configuration.modifierKeyType = .shift
 
-        // Create 3 valid touches
+        // Create 2 valid touches for modifier-gated mode
         let touches = [
             createTouch(x: 0.3, y: 0.5),
-            createTouch(x: 0.5, y: 0.5),
             createTouch(x: 0.7, y: 0.5),
         ]
         let (pointer, count, cleanup) = unsafe createTouchData(touches: touches)
@@ -108,7 +107,6 @@ final class GestureRecognizerTests: XCTestCase {
 
         let touches = [
             createTouch(x: 0.3, y: 0.5),
-            createTouch(x: 0.5, y: 0.5),
             createTouch(x: 0.7, y: 0.5),
         ]
         let (pointer, count, cleanup) = unsafe createTouchData(touches: touches)
@@ -140,7 +138,6 @@ final class GestureRecognizerTests: XCTestCase {
 
             let touches = [
                 createTouch(x: 0.3, y: 0.5),
-                createTouch(x: 0.5, y: 0.5),
                 createTouch(x: 0.7, y: 0.5),
             ]
             let (pointer, count, cleanup) = unsafe createTouchData(touches: touches)
@@ -172,6 +169,27 @@ final class GestureRecognizerTests: XCTestCase {
         XCTAssertTrue(
             mockDelegate.didStartCalled,
             "Gesture should start without modifier when requirement is disabled")
+    }
+
+    func testModifierKeyRequirement_LeavesThreeFingerGestureUntouched() {
+        recognizer.configuration.requireModifierKey = true
+        recognizer.configuration.modifierKeyType = .shift
+
+        let touches = [
+            createTouch(x: 0.3, y: 0.5),
+            createTouch(x: 0.5, y: 0.5),
+            createTouch(x: 0.7, y: 0.5),
+        ]
+        let (pointer, count, cleanup) = unsafe createTouchData(touches: touches)
+        defer { cleanup() }
+
+        unsafe recognizer.processTouches(
+            pointer, count: count, timestamp: 0.0, modifierFlags: .maskShift)
+
+        XCTAssertFalse(
+            mockDelegate.didStartCalled,
+            "Three-finger system gestures must pass through in modifier-gated mode")
+        XCTAssertEqual(recognizer.state, .idle)
     }
 
     // MARK: - Exclusion Zone Tests
@@ -399,10 +417,9 @@ final class GestureRecognizerTests: XCTestCase {
         recognizer.configuration.requireModifierKey = true
         recognizer.configuration.modifierKeyType = .shift
 
-        // Valid touches: above exclusion zone, normal size
+        // Two valid touches: above exclusion zone, normal size
         let touches = [
             createTouch(x: 0.3, y: 0.5, zTotal: 0.5),
-            createTouch(x: 0.5, y: 0.5, zTotal: 0.8),
             createTouch(x: 0.7, y: 0.5, zTotal: 1.0),
         ]
         let (pointer, count, cleanup) = unsafe createTouchData(touches: touches)
